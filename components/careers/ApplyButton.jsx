@@ -9,6 +9,7 @@ export default function ApplyButton({ role, className, children }) {
     const form = document.getElementById("apply");
     if (!form) return;
     e.preventDefault();
+    e.stopPropagation();
     const position = form.querySelector('input[name="position"]');
     if (position) position.value = role;
     form.scrollIntoView({ behavior: "smooth", block: "start" });

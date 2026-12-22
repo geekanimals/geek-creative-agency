@@ -105,6 +105,8 @@ export type CareerOpening = {
   location?: string;
   experience?: string;
   summary?: string;
+  /** "Label: value" lines from the summary box, shown as key details (e.g. Salary, Duration). */
+  details: { label: string; value: string }[];
   responsibilities: string[];
   requirements: string[];
 };
@@ -125,6 +127,21 @@ const lines = (v?: string | null): string[] =>
     .map((l) => l.replace(/^[-•*\s]+/, "").trim())
     .filter(Boolean);
 
+/** Splits the summary box into plain text and "Label: value" detail lines. */
+const DETAIL_LINE = /^([A-Za-z][A-Za-z /&()-]{1,28}):\s+(.+)$/;
+function splitSummary(v?: string | null): { summary?: string; details: { label: string; value: string }[] } {
+  const text: string[] = [];
+  const details: { label: string; value: string }[] = [];
+  for (const raw of (v ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(DETAIL_LINE);
+    if (m) details.push({ label: m[1].trim(), value: m[2].trim() });
+    else text.push(line);
+  }
+  return { summary: text.join(" ") || undefined, details };
+}
+
 export async function getCareerOpenings(opts: { draft?: boolean } = {}): Promise<CareerOpenings> {
   const d = ((await readGlobal("careers-page", "careers-page", opts.draft)) ?? {}) as {
     openings?: Array<Record<string, string | boolean | null | undefined>> | null;
@@ -138,7 +155,7 @@ export async function getCareerOpenings(opts: { draft?: boolean } = {}): Promise
       team: (o.team as string) || undefined,
       location: (o.location as string) || undefined,
       experience: (o.experience as string) || undefined,
-      summary: (o.summary as string) || undefined,
+      ...splitSummary(o.summary as string),
       responsibilities: lines(o.responsibilities as string),
       requirements: lines(o.requirements as string),
     }));

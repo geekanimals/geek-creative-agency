@@ -99,7 +99,7 @@ const careerOpeningsTab: Tab = {
           ],
         },
         { name: "experience", type: "text", admin: { description: "e.g. 2–4 years" } },
-        { name: "summary", type: "textarea", admin: { description: "Two or three lines about the role." } },
+        { name: "summary", type: "textarea", admin: { description: "Two or three lines about the role. Add key details on their own lines as “Label: value”, e.g. “Salary: ₹15,000–30,000 / month”, “Duration: 3 months”, “Working hours: 10 a.m.–6 p.m.” — these show as a details box, and Salary / Stipend also shows on the role card." } },
         { name: "responsibilities", type: "textarea", admin: { description: "One point per line." } },
         { name: "requirements", type: "textarea", admin: { description: "One point per line." } },
         { name: "open", type: "checkbox", defaultValue: true, admin: { description: "Show this role on the site." } },
