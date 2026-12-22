@@ -10,6 +10,7 @@ import { getPayloadClient, isCmsNotConfiguredError } from "@/lib/cms/payload";
 import { entityIsPublicRoutable } from "@/lib/cms/portfolio";
 import type { Project as CmsProject, Service as CmsService, Media as CmsMedia } from "@/payload-types";
 import { resolveVideo } from "@/lib/cms/video";
+import { collectStoryText } from "@/lib/work/storyText";
 
 /**
  * Resolved project = the shared CaseStudy shape the renderers consume, plus the
@@ -267,11 +268,52 @@ const cachedCmsProjects = unstable_cache(
       await new Promise((r) => setTimeout(r, 400));
       res = await findPublishedProjects();
     }
-    return res.docs.map(fromCms);
+    // The list feeds /work, home, filters, sitemap and "More like this" — none of
+    // them render the story, so the heavy `sections` are left out. That keeps the
+    // cached list well under Next.js's 2 MB data-cache limit (with full sections it
+    // passed 2 MB, so nothing was cached and every page re-ran the query). The
+    // story text that search needs is cached separately (getWorkSearchStories).
+    return res.docs.map((d) => ({ ...fromCms(d), sections: undefined }));
   },
-  ["cms-published-projects"],
+  ["cms-published-projects-list"],
   { tags: ["projects"], revalidate: 3600 },
 );
+
+/**
+ * Story text of every published CMS case study (slug → visible copy from its
+ * sections), for /api/work-search only. Same tag as the list, so saving a story
+ * in the admin refreshes both.
+ */
+const cachedCmsSearchStories = unstable_cache(
+  async (): Promise<Record<string, string[]>> => {
+    let res;
+    try {
+      res = await findPublishedProjects();
+    } catch (first) {
+      if (isCmsNotConfiguredError(first)) throw first;
+      await new Promise((r) => setTimeout(r, 400));
+      res = await findPublishedProjects();
+    }
+    const out: Record<string, string[]> = {};
+    for (const d of res.docs) {
+      const story: string[] = [];
+      collectStoryText(d.sections, story);
+      out[d.slug] = story;
+    }
+    return out;
+  },
+  ["cms-published-project-search-stories"],
+  { tags: ["projects"], revalidate: 3600 },
+);
+
+export async function getWorkSearchStories(): Promise<Record<string, string[]>> {
+  try {
+    return await cachedCmsSearchStories();
+  } catch (e) {
+    logCmsError("getWorkSearchStories", e);
+    return {};
+  }
+}
 
 /** Deduped per request (React `cache`) on top of the cross-request cache. */
 export const getWorkProjects = cache(async function getWorkProjects(): Promise<ResolvedProject[]> {

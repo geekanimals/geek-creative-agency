@@ -3798,7 +3798,7 @@ export interface CareersPage {
          */
         experience?: string | null;
         /**
-         * Two or three lines about the role.
+         * Two or three lines about the role. Add key details on their own lines as “Label: value”, e.g. “Salary: ₹15,000–30,000 / month”, “Duration: 3 months”, “Working hours: 10 a.m.–6 p.m.” — these show as a details box, and Salary / Stipend also shows on the role card.
          */
         summary?: string | null;
         /**

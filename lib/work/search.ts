@@ -11,27 +11,7 @@ import { categoryMap, serviceMap, campaignMap } from "@/lib/work/taxonomy";
  * so a search adds no database query.
  */
 
-/** Story keys whose string values are visible copy. Ids, urls, media are ignored. */
-const TEXT_KEYS = new Set([
-  "text", "heading", "eyebrow", "body", "caption", "overlayHeading", "label", "value", "note",
-  "attribution", "statement", "copy", "question", "title", "alt", "description",
-]);
-
-function collectText(node: unknown, out: string[], depth = 0): void {
-  if (!node || depth > 12) return;
-  if (Array.isArray(node)) {
-    for (const n of node) collectText(n, out, depth + 1);
-    return;
-  }
-  if (typeof node !== "object") return;
-  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-    if (typeof v === "string") {
-      if (TEXT_KEYS.has(k) && v.trim() && !/^https?:\/\//.test(v)) out.push(v);
-    } else if (v && typeof v === "object") {
-      collectText(v, out, depth + 1);
-    }
-  }
-}
+import { collectStoryText as collectText } from "@/lib/work/storyText";
 
 /** Lowercase, strip accents and punctuation, "&" → "and". */
 export function normalize(s: string): string {
@@ -53,9 +33,13 @@ const field = (parts: (string | undefined | null)[], weight: number): Field => {
   return { text, words: text ? text.split(" ") : [], weight };
 };
 
-export function buildSearchDocs(projects: ResolvedProject[]): SearchDoc[] {
+export function buildSearchDocs(
+  projects: ResolvedProject[],
+  /** slug → story text of CMS case studies (their sections are not in the cached list). */
+  stories: Record<string, string[]> = {},
+): SearchDoc[] {
   return projects.map((p) => {
-    const story: string[] = [];
+    const story: string[] = [...(stories[p.slug] ?? [])];
     collectText(p.sections, story);
     collectText(
       [p.challenge, p.insight, p.idea, p.execution, p.quote, p.stats, p.metricsList, p.press, p.awards, p.faqs],
