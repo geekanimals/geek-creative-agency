@@ -16,12 +16,24 @@ export type GeekCreator = { username: string; picture: string; followers: number
 const REVALIDATE_SECONDS = 600; // refresh the list every 10 minutes
 const HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;
 const PIC_HOST_RE = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/i;
+// Geek OS keeps its own copy of each creator's picture in Cloudflare R2
+// (key ig-avatars/<handle>.<ext>) so it never expires. Its public host comes
+// from GEEK_OS_PICTURE_HOST when set; otherwise any https link under
+// /ig-avatars/ from the RPC is accepted (the RPC is Geek OS's own data).
+const R2_PIC_PATH_RE = /^\/ig-avatars\/[a-z0-9._]{1,30}\.(jpe?g|png|webp)$/i;
+function isStoredCopy(u: URL): boolean {
+  if (!R2_PIC_PATH_RE.test(u.pathname)) return false;
+  const host = (process.env.GEEK_OS_PICTURE_HOST || "").trim().toLowerCase();
+  return !host || u.hostname.toLowerCase() === host;
+}
 
 function safePicture(url: unknown): string | null {
   if (typeof url !== "string") return null;
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:" || !PIC_HOST_RE.test(u.hostname)) return null;
+    if (u.protocol !== "https:") return null;
+    if (isStoredCopy(u)) return u.toString(); // our permanent R2 copy — no expiry
+    if (!PIC_HOST_RE.test(u.hostname)) return null;
     // Instagram CDN links are signed and expire; `oe` is the expiry as a hex
     // unix timestamp. Skip links that are already dead (or will die before the
     // next refresh) so the mosaic never shows a broken tile.
